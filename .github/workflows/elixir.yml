@@ -16,9 +16,9 @@ permissions:
 
 jobs:
   test:
-    name: Elixir ${{ matrix.elixir }}, OTP ${{ matrix.otp }}, ethers ${{ matrix.ethers || 'from mix.lock' }}
+    name: Elixir ${{ matrix.variation.elixir }}, OTP ${{ matrix.variation.otp }}, ethers ${{ matrix.variation.ethers || 'from mix.lock' }}
 
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
 
     env:
       MIX_ENV: test
@@ -26,22 +26,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Newest stable Elixir and OTP
-          - elixir: "1.20"
-            otp: "29.x"
-            lint: true
-          # Oldest supported Elixir (see `elixir:` in mix.exs) and the oldest
-          # OTP that ex_aws 2.8.2 and later support
-          - elixir: "1.18"
-            otp: "27.x"
-          # Older ethers releases
-          - elixir: "1.18"
-            otp: "27.x"
+        variation:
+          - otp: "29.x"
+            elixir: "1.20"
+            check_format: true
+          - otp: "28.x"
+            elixir: "1.20"
+            check_format: false
+          - otp: "29.x"
+            elixir: "1.19"
+            check_format: false
+          - otp: "28.x"
+            elixir: "1.19"
+            check_format: false
+          # Oldest supported Elixir (see `elixir:` in mix.exs)
+          - otp: "27.x"
+            elixir: "1.18"
+            check_format: false
+          # Older ethers releases that the ethers requirement in mix.exs still allows
+          - otp: "27.x"
+            elixir: "1.18"
             ethers: "0.6.1"
-          - elixir: "1.18"
-            otp: "27.x"
+            check_format: false
+          - otp: "27.x"
+            elixir: "1.18"
             ethers: "~> 0.8.0"
+            check_format: false
 
     steps:
       - uses: actions/checkout@v7
@@ -49,8 +59,8 @@ jobs:
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
         with:
-          otp-version: ${{ matrix.otp }}
-          elixir-version: ${{ matrix.elixir }}
+          otp-version: ${{ matrix.variation.otp }}
+          elixir-version: ${{ matrix.variation.elixir }}
 
       - name: Restore dependencies cache
         uses: actions/cache@v6
@@ -58,18 +68,18 @@ jobs:
           path: |
             deps
             _build
-          key: ${{ runner.os }}-mix-otp-${{ matrix.otp }}-elixir-${{ matrix.elixir }}-ethers-${{ matrix.ethers || 'lock' }}-${{ hashFiles('mix.lock') }}
-          restore-keys: ${{ runner.os }}-mix-otp-${{ matrix.otp }}-elixir-${{ matrix.elixir }}-ethers-${{ matrix.ethers || 'lock' }}-
+          key: ${{ runner.os }}-mix-otp-${{ matrix.variation.otp }}-elixir-${{ matrix.variation.elixir }}-ethers-${{ matrix.variation.ethers || 'lock' }}-${{ hashFiles('mix.lock') }}
+          restore-keys: ${{ runner.os }}-mix-otp-${{ matrix.variation.otp }}-elixir-${{ matrix.variation.elixir }}-ethers-${{ matrix.variation.ethers || 'lock' }}-
 
       - name: Install dependencies
         run: mix deps.get
 
       # `mix deps.update` leaves dependencies that are already in mix.lock
       # unfetched, so `mix deps.get` runs again.
-      - name: Switch to ethers ${{ matrix.ethers }}
-        if: matrix.ethers
+      - name: Switch to ethers ${{ matrix.variation.ethers }}
+        if: matrix.variation.ethers
         env:
-          ETHERS_KMS_ETHERS_VERSION: ${{ matrix.ethers }}
+          ETHERS_KMS_ETHERS_VERSION: ${{ matrix.variation.ethers }}
         run: |
           mix deps.update ethers
           mix deps.get
@@ -80,14 +90,14 @@ jobs:
       - name: Run tests
         run: mix test
 
+      # Formatter output can differ between Elixir versions, so only the
+      # newest job checks it.
       - name: Check formatting
-        if: matrix.lint
+        if: matrix.variation.check_format
         run: mix format --check-formatted
 
       - name: Credo
-        if: matrix.lint
         run: mix credo --strict
 
       - name: Dialyzer
-        if: matrix.lint
         run: mix dialyzer
