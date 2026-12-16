@@ -7,56 +7,97 @@ name: Elixir CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
 
 permissions:
   contents: read
 
 jobs:
   test:
-    name: Test - Lint - Dialyze
+    name: Elixir ${{ matrix.variation.elixir }}, OTP ${{ matrix.variation.otp }}, ethers ${{ matrix.variation.ethers || 'from mix.lock' }}
 
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
 
     env:
       MIX_ENV: test
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     strategy:
+      fail-fast: false
       matrix:
-        otp: ['25.x', '26.x']
-        elixir: ['1.15', '1.16']
+        variation:
+          - otp: "29.x"
+            elixir: "1.20"
+            check_format: true
+          - otp: "28.x"
+            elixir: "1.20"
+            check_format: false
+          - otp: "29.x"
+            elixir: "1.19"
+            check_format: false
+          - otp: "28.x"
+            elixir: "1.19"
+            check_format: false
+          # Oldest supported Elixir (see `elixir:` in mix.exs)
+          - otp: "27.x"
+            elixir: "1.18"
+            check_format: false
+          # Older ethers releases that the ethers requirement in mix.exs still allows
+          - otp: "27.x"
+            elixir: "1.18"
+            ethers: "0.6.1"
+            check_format: false
+          - otp: "27.x"
+            elixir: "1.18"
+            ethers: "~> 0.8.0"
+            check_format: false
 
     steps:
-    - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
-    - name: Set up Elixir
-      uses: erlef/setup-beam@v1
-      with:
-        otp-version: ${{matrix.otp}}
-        elixir-version: ${{matrix.elixir}}
+      - name: Set up Elixir
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ matrix.variation.otp }}
+          elixir-version: ${{ matrix.variation.elixir }}
 
-    - uses: actions/setup-node@v3
-      with:
-        node-version: 16
-    
-    - name: Restore dependencies cache
-      uses: actions/cache@v3
-      with:
-        path: deps
-        key: ${{ runner.os }}-mix-${{ hashFiles('**/mix.lock') }}
-        restore-keys: ${{ runner.os }}-mix-
+      - name: Restore dependencies cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-otp-${{ matrix.variation.otp }}-elixir-${{ matrix.variation.elixir }}-ethers-${{ matrix.variation.ethers || 'lock' }}-${{ hashFiles('mix.lock') }}
+          restore-keys: ${{ runner.os }}-mix-otp-${{ matrix.variation.otp }}-elixir-${{ matrix.variation.elixir }}-ethers-${{ matrix.variation.ethers || 'lock' }}-
 
-    - name: Install dependencies
-      run: mix deps.get
+      - name: Install dependencies
+        run: mix deps.get
 
-    - name: Run tests
-      run: mix test --cover
+      # `mix deps.update` leaves dependencies that are already in mix.lock
+      # unfetched, so `mix deps.get` runs again.
+      - name: Switch to ethers ${{ matrix.variation.ethers }}
+        if: matrix.variation.ethers
+        env:
+          ETHERS_KMS_ETHERS_VERSION: ${{ matrix.variation.ethers }}
+        run: |
+          mix deps.update ethers
+          mix deps.get
 
-    - name: Credo
-      run: mix credo --strict
+      - name: Compile
+        run: mix compile --warnings-as-errors
 
-    - name: Dialyzer
-      run: mix dialyzer
+      - name: Run tests
+        run: mix test
+
+      # Formatter output can differ between Elixir versions, so only the
+      # newest job checks it.
+      - name: Check formatting
+        if: matrix.variation.check_format
+        run: mix format --check-formatted
+
+      - name: Credo
+        run: mix credo --strict
+
+      - name: Dialyzer
+        run: mix dialyzer

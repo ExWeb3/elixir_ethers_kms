@@ -3,11 +3,12 @@ defmodule EthersKMS.KMSFixtures do
   This module defines fixtures for Signers.
   """
 
+  # Test-only key and signature: the private key is keccak256("ethers_kms test key").
   def kms_public_key_response do
     {:ok,
      %{
        "PublicKey" =>
-         "MFYwEAYHKoZIzj0CAQYFK4EEAAoDQgAEsdTvgjvTDk/BF/COdU/4/v6HgCaceKifvcBfxKnZpCt5wFzZEgwWSLTsz1T9YaCaS0Xb0D0g7TaT8VAD+Tesmg=="
+         "MFYwEAYHKoZIzj0CAQYFK4EEAAoDQgAEuMB3RyaM5zXkYjNeYSDGNcWCcPinhDKaQIxU9Ke5uucYpDIdRfxR9FRB1L8hBTQ3hi37dOaNyNfN8scenG1Wsg=="
      }}
   end
 
@@ -15,7 +16,7 @@ defmodule EthersKMS.KMSFixtures do
     {:ok,
      %{
        "Signature" =>
-         "MEUCIDK6M5izIjRFuFiEniddbbsaZwjzBbsrjEJxQ/kjm7m+AiEArAX1ZsnrEthrafd+uH2PeEQ+VAN08CH/pxzG/UV2KFw="
+         "MEUCIF25apa3oJoqOTUWKl+vrlhTw9PrMWeo4mfKz3Tmt4DBAiEA8bXeULynnjEaPXzbuekSwLFv0A54mtEQoni3YOi4PT8="
      }}
   end
 end

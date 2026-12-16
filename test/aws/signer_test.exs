@@ -27,10 +27,10 @@ defmodule EthersKMS.AWS.SignerTest do
       }
 
       assert {:ok,
-              "0x02f86f820539820b6680851448baf2f5825a8294ffcf8fdee72ac11b5c542428b35eef5769c409f0808406fdde03c001a032ba3398b3223445b858849e275d6dbb1a6708f305bb2b8c427143f9239bb9bea053fa0a993614ed279496088147827086767088e33a587e3c18b5978f8ac018e5"} ==
+              "0x02f86f820539820b6680851448baf2f5825a8294ffcf8fdee72ac11b5c542428b35eef5769c409f0808406fdde03c080a05db96a96b7a09a2a3935162a5fafae5853c3d3eb3167a8e267cacf74e6b780c1a00e4a21af435861cee5c283244616ed3e093f0cd836adcf2b1d59a72be77e0402"} ==
                Signer.sign_transaction(transaction,
                  kms_key_id: "ddb1aedd-77d1-4b90-a3a8-d77fb82ba533",
-                 from: "0x4eed49289Ac2876C9c966FC16b22F6eC5bf0817c"
+                 from: "0x6102E23290882C4B0922Efff3707EC11A4470Bc3"
                )
     end
 
@@ -52,9 +52,13 @@ defmodule EthersKMS.AWS.SignerTest do
                )
     end
 
-    test "fails if no from address is given" do
+    test "signs the transaction when no from address is given" do
       expect(ExAws, :request, fn _ ->
         KMSFixtures.kms_public_key_response()
+      end)
+
+      expect(ExAws, :request, fn _ ->
+        KMSFixtures.kms_sign_response()
       end)
 
       transaction = %Ethers.Transaction.Eip1559{
@@ -68,7 +72,8 @@ defmodule EthersKMS.AWS.SignerTest do
         max_priority_fee_per_gas: 0
       }
 
-      assert {:error, :no_from_address} ==
+      assert {:ok,
+              "0x02f86f820539820b6680851448baf2f5825a8294ffcf8fdee72ac11b5c542428b35eef5769c409f0808406fdde03c080a05db96a96b7a09a2a3935162a5fafae5853c3d3eb3167a8e267cacf74e6b780c1a00e4a21af435861cee5c283244616ed3e093f0cd836adcf2b1d59a72be77e0402"} ==
                Signer.sign_transaction(transaction,
                  kms_key_id: "ddb1aedd-77d1-4b90-a3a8-d77fb82ba533"
                )
